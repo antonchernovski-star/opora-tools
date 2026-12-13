@@ -3,8 +3,13 @@
 const assert = require('node:assert/strict');
 const { test, before, after } = require('node:test');
 const { resolve } = require('node:path');
-const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
+
+const appUrl = 'https://tools.example.test/opora-tools/';
+const assets = new Map([
+    'assets/logo.svg', 'css/style.css', 'js/bitrix.js', 'js/messengers.js', 'js/crm.js',
+    'js/whatsapp.js', 'js/telegram.js', 'js/phonecheck.js', 'js/app.js'
+].map(file => [appUrl + file, resolve(__dirname, '..', file)]));
 
 let browser;
 before(async () => {
@@ -24,31 +29,34 @@ async function openApp(t, options) {
     // Все интеграции заменены локальными ответами. Не обращаемся к порталу и API.
     await page.route('**/*', route => {
         const url = route.request().url();
-        if (url.startsWith('file:')) return route.continue();
+        if (url === appUrl) return route.fulfill({ path: resolve(__dirname, '../index.html') });
+        if (assets.has(url)) return route.fulfill({ path: assets.get(url) });
         if (url === 'https://api.bitrix24.com/api/v1/') return route.fulfill({ contentType: 'text/javascript', body: '' });
         if (url === 'https://chat.example.test/') return route.fulfill({ contentType: 'text/html', body: '<p>Chat</p>' });
         errors.push('Неожиданный сетевой запрос');
         return route.abort();
     });
     if (options) {
-        await page.addInitScript(saved => {
-            window.saved = saved;
+        await page.addInitScript(initial => {
+            window.saved = {};
             window.placements = [];
             window.BX24 = {
                 init: ready => ready(),
                 placement: { info: () => ({ placement: 'DEFAULT', options: {} }) },
                 appOption: {
-                    get: key => JSON.stringify(saved[key]),
-                    set: (key, value, done) => { saved[key] = JSON.parse(value); done(true); }
+                    get: key => JSON.stringify(initial[key]),
+                    set: (key, value, done) => { window.saved[key] = JSON.parse(value); done(true); }
                 },
                 callMethod(method, params, done) {
-                    if (method === 'placement.bind') window.placements.push(params.PLACEMENT);
+                    if (method === 'placement.bind') {
+                        window.placements.push({ name: params.PLACEMENT, handler: params.HANDLER });
+                    }
                     done({ error: () => null, data: () => [] });
                 }
             };
         }, options);
     }
-    await page.goto(pathToFileURL(resolve(__dirname, '../index.html')).href);
+    await page.goto(appUrl);
     return page;
 }
 
@@ -64,17 +72,28 @@ test('Настройки сохраняют кавычки и спецсимво
         assert.equal(await page.inputValue(selector), value);
     }
     assert.equal(await page.inputValue('#cfg-whatsapp-url'), '');
+    const whatsapp = {
+        idInstance: '34', apiTokenInstance: 'WhatsApp ' + value, apiUrl: 'https://wa.example.test'
+    };
+    const wazzup = { apiKey: 'Wazzup ' + value };
+    const phone = { apiUrl: 'https://new-phone.example.test', apiKey: 'SpravPortal ' + value };
+    await page.fill('#cfg-whatsapp-id', whatsapp.idInstance);
+    await page.fill('#cfg-whatsapp-token', whatsapp.apiTokenInstance);
+    await page.fill('#cfg-whatsapp-url', whatsapp.apiUrl);
+    await page.fill('#cfg-wazzup-key', wazzup.apiKey);
+    await page.fill('#cfg-spravportal-url', phone.apiUrl);
+    await page.fill('#cfg-spravportal-key', phone.apiKey);
     await page.fill('#cfg-telegram-id', '42');
     await page.click('#btn-save-checker');
     const saved = await page.evaluate(() => window.saved);
-    assert.equal(saved.green_api_checker_config.whatsapp.apiTokenInstance, value);
+    assert.deepEqual(saved.green_api_checker_config.whatsapp, whatsapp);
     assert.equal(saved.green_api_checker_config.telegram.idInstance, '42');
-    assert.equal(saved.wazzup_iframe_config.apiKey, value);
-    assert.equal(saved.phone_check_config.apiKey, value);
+    assert.deepEqual(saved.wazzup_iframe_config, wazzup);
+    assert.deepEqual(saved.phone_check_config, phone);
     await page.click('#btn-install-tab');
     assert.deepEqual(await page.evaluate(() => window.placements), [
         'CRM_LEAD_DETAIL_TAB', 'CRM_LEAD_DETAIL_TOOLBAR', 'CRM_DEAL_DETAIL_TAB', 'CRM_DEAL_DETAIL_TOOLBAR'
-    ]);
+    ].map(name => ({ name, handler: appUrl + 'index.html' })));
 });
 
 test('Проверка телефона показывает текст и удаляет предыдущий результат', async t => {
