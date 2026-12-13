@@ -150,6 +150,72 @@
         </footer>
     </div>
 
+    <!-- Настройки создаются только при открытии из меню Bitrix24. -->
+    <template id="checker-settings-template">
+        <div id="checker-settings" class="checker-settings">
+            <h3 class="checker-title">Проверка номеров (Green API)</h3>
+            <p class="checker-hint">Ключи из <a href="https://console.green-api.com/instanceList" target="_blank" rel="noopener">консоли Green API</a>. Заполненный мессенджер проверяется автоматически при открытии карточки.</p>
+
+            <div class="checker-row">
+                <span class="checker-label">WhatsApp</span>
+                <input type="text" id="cfg-whatsapp-id" placeholder="idInstance">
+                <input type="text" id="cfg-whatsapp-token" placeholder="apiTokenInstance">
+            </div>
+            <div class="checker-row checker-row--url">
+                <span class="checker-label"></span>
+                <input type="text" id="cfg-whatsapp-url" placeholder="apiUrl из консоли (например https://7107.api.greenapi.com)">
+            </div>
+            <div class="checker-row">
+                <span class="checker-label">Telegram</span>
+                <input type="text" id="cfg-telegram-id" placeholder="idInstance">
+                <input type="text" id="cfg-telegram-token" placeholder="apiTokenInstance">
+            </div>
+            <div class="checker-row checker-row--url">
+                <span class="checker-label"></span>
+                <input type="text" id="cfg-telegram-url" placeholder="apiUrl из консоли (например https://7107.api.greenapi.com)">
+            </div>
+            <div class="checker-row">
+                <span class="checker-label">MAX</span>
+                <input type="text" id="cfg-max-id" placeholder="idInstance">
+                <input type="text" id="cfg-max-token" placeholder="apiTokenInstance">
+            </div>
+            <div class="checker-row checker-row--url">
+                <span class="checker-label"></span>
+                <input type="text" id="cfg-max-url" placeholder="apiUrl из консоли (например https://7107.api.greenapi.com)">
+            </div>
+
+            <h3 class="checker-title" style="margin-top:18px">Окно чатов Wazzup (написать первым)</h3>
+            <p class="checker-hint">API-ключ из личного кабинета Wazzup: Настройки → Интеграция через API. С ключом кнопки мессенджеров открывают окно чатов Wazzup, где сотрудник пишет клиенту первым с корпоративных каналов.</p>
+            <div class="checker-row">
+                <span class="checker-label">Wazzup</span>
+                <input type="text" id="cfg-wazzup-key" placeholder="API-ключ Wazzup">
+            </div>
+
+            <h3 class="checker-title" style="margin-top:18px">Проверка номера на спам (SpravPortal)</h3>
+            <p class="checker-hint">Адрес сервиса и ключ выдаёт SpravPortal вместе с ключом (портал <a href="https://app.spravportal.ru" target="_blank" rel="noopener">app.spravportal.ru</a>). У тестового и боевого ключей адреса разные — вводите пару целиком.</p>
+            <div class="checker-row">
+                <span class="checker-label">SpravPortal</span>
+                <input type="text" id="cfg-spravportal-url" placeholder="Адрес сервиса (https://b2b-api-….spravportal.ru)">
+                <input type="text" id="cfg-spravportal-key" placeholder="Ключ API (sp_…)">
+            </div>
+            <button id="btn-save-checker" class="btn btn--email checker-save" type="button">
+                <span class="btn-label">Сохранить настройки</span>
+            </button>
+        </div>
+    </template>
+
+    <template id="wazzup-template">
+        <div id="wazzup-overlay" class="wazzup-overlay">
+            <div class="wazzup-window">
+                <div class="wazzup-window-head">
+                    <span>Чаты Wazzup — написать клиенту</span>
+                    <button id="wazzup-close" class="wazzup-close" type="button" title="Закрыть">✕</button>
+                </div>
+                <iframe id="wazzup-frame" allow="microphone *; clipboard-write *"></iframe>
+            </div>
+        </div>
+    </template>
+
     <!--
         Порядок подключения модулей важен:
         bitrix.js  — обёртка над BX24 SDK (инициализация, REST-вызовы)
