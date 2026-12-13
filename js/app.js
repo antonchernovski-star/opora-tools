@@ -107,7 +107,10 @@ window.Opora = window.Opora || {};
         btn.type = 'button';
         btn.className = 'btn btn--email';
         btn.style.marginTop = '16px';
-        btn.innerHTML = '<span class="btn-label">Добавить вкладку в карточку лида</span>';
+        const label = document.createElement('span');
+        label.className = 'btn-label';
+        label.textContent = 'Добавить вкладку в карточку лида';
+        btn.appendChild(label);
 
         btn.addEventListener('click', async function () {
             btn.disabled = true;
@@ -157,58 +160,26 @@ window.Opora = window.Opora || {};
         if ($('checker-settings')) return;
 
         const cfg = Opora.Messengers.CHECKER_CONFIG;
-        const wrap = document.createElement('div');
-        wrap.id = 'checker-settings';
-        wrap.className = 'checker-settings';
+        const channels = ['whatsapp', 'telegram', 'max'];
+        $('empty-card').appendChild($('checker-settings-template').content.cloneNode(true));
 
-        let html = '<h3 class="checker-title">Проверка номеров (Green API)</h3>' +
-            '<p class="checker-hint">Ключи из <a href="https://console.green-api.com/instanceList" target="_blank" rel="noopener">консоли Green API</a>. ' +
-            'Заполненный мессенджер проверяется автоматически при открытии карточки.</p>';
-
-        [['whatsapp', 'WhatsApp'], ['telegram', 'Telegram'], ['max', 'MAX']].forEach(function (pair) {
-            const ch = pair[0], label = pair[1];
-            const savedUrl = (cfg[ch].apiUrl && cfg[ch].apiUrl !== 'https://api.green-api.com') ? cfg[ch].apiUrl : '';
-            html += '<div class="checker-row">' +
-                '<span class="checker-label">' + label + '</span>' +
-                '<input type="text" id="cfg-' + ch + '-id" placeholder="idInstance" value="' + (cfg[ch].idInstance || '') + '">' +
-                '<input type="text" id="cfg-' + ch + '-token" placeholder="apiTokenInstance" value="' + (cfg[ch].apiTokenInstance || '') + '">' +
-                '</div>' +
-                '<div class="checker-row checker-row--url">' +
-                '<span class="checker-label"></span>' +
-                '<input type="text" id="cfg-' + ch + '-url" placeholder="apiUrl из консоли (например https://7107.api.greenapi.com)" value="' + savedUrl + '">' +
-                '</div>';
+        // Значения из Bitrix24 назначаем полям напрямую, без разбора строки как HTML.
+        channels.forEach(function (ch) {
+            const { idInstance, apiTokenInstance, apiUrl } = cfg[ch];
+            $('cfg-' + ch + '-id').value = idInstance || '';
+            $('cfg-' + ch + '-token').value = apiTokenInstance || '';
+            $('cfg-' + ch + '-url').value = apiUrl === 'https://api.green-api.com' ? '' : apiUrl || '';
         });
-
-        html += '<h3 class="checker-title" style="margin-top:18px">Окно чатов Wazzup (написать первым)</h3>' +
-            '<p class="checker-hint">API-ключ из личного кабинета Wazzup: Настройки → Интеграция через API. ' +
-            'С ключом кнопки мессенджеров открывают окно чатов Wazzup, где сотрудник пишет клиенту первым с корпоративных каналов.</p>' +
-            '<div class="checker-row">' +
-            '<span class="checker-label">Wazzup</span>' +
-            '<input type="text" id="cfg-wazzup-key" placeholder="API-ключ Wazzup" value="' + (Opora.Messengers.WAZZUP_CONFIG.apiKey || '') + '">' +
-            '</div>';
-
-        html += '<h3 class="checker-title" style="margin-top:18px">Проверка номера на спам (SpravPortal)</h3>' +
-            '<p class="checker-hint">Адрес сервиса и ключ выдаёт SpravPortal вместе с ключом ' +
-            '(портал <a href="https://app.spravportal.ru" target="_blank" rel="noopener">app.spravportal.ru</a>). ' +
-            'У тестового и боевого ключей адреса разные — вводите пару целиком.</p>' +
-            '<div class="checker-row">' +
-            '<span class="checker-label">SpravPortal</span>' +
-            '<input type="text" id="cfg-spravportal-url" placeholder="Адрес сервиса (https://b2b-api-….spravportal.ru)" value="' + (Opora.PhoneCheck.CONFIG.apiUrl || '') + '">' +
-            '<input type="text" id="cfg-spravportal-key" placeholder="Ключ API (sp_…)" value="' + (Opora.PhoneCheck.CONFIG.apiKey || '') + '">' +
-            '</div>';
-
-        html += '<button id="btn-save-checker" class="btn btn--email checker-save" type="button">' +
-            '<span class="btn-label">Сохранить настройки</span></button>';
-
-        wrap.innerHTML = html;
-        $('empty-card').appendChild(wrap);
+        $('cfg-wazzup-key').value = Opora.Messengers.WAZZUP_CONFIG.apiKey || '';
+        $('cfg-spravportal-url').value = Opora.PhoneCheck.CONFIG.apiUrl || '';
+        $('cfg-spravportal-key').value = Opora.PhoneCheck.CONFIG.apiKey || '';
 
         $('btn-save-checker').addEventListener('click', async function () {
             const btn = $('btn-save-checker');
             btn.disabled = true;
             try {
                 const cfgNew = {};
-                ['whatsapp', 'telegram', 'max'].forEach(function (ch) {
+                channels.forEach(function (ch) {
                     cfgNew[ch] = {
                         idInstance: $('cfg-' + ch + '-id').value,
                         apiTokenInstance: $('cfg-' + ch + '-token').value,
@@ -339,26 +310,27 @@ window.Opora = window.Opora || {};
      * @param {string} url — ссылка из POST /v3/iframe
      */
     function showWazzupWindow(url) {
+        let chatUrl;
+        try {
+            chatUrl = new URL(url);
+        } catch {
+            showToast('Некорректная ссылка на окно Wazzup');
+            return;
+        }
+        if (chatUrl.protocol !== 'https:') {
+            showToast('Для окна Wazzup требуется HTTPS');
+            return;
+        }
         let overlay = $('wazzup-overlay');
         if (!overlay) {
-            overlay = document.createElement('div');
-            overlay.id = 'wazzup-overlay';
-            overlay.className = 'wazzup-overlay';
-            overlay.innerHTML =
-                '<div class="wazzup-window">' +
-                '  <div class="wazzup-window-head">' +
-                '    <span>Чаты Wazzup — написать клиенту</span>' +
-                '    <button id="wazzup-close" class="wazzup-close" type="button" title="Закрыть">✕</button>' +
-                '  </div>' +
-                '  <iframe id="wazzup-frame" allow="microphone *; clipboard-write *"></iframe>' +
-                '</div>';
-            document.body.appendChild(overlay);
+            document.body.appendChild($('wazzup-template').content.cloneNode(true));
+            overlay = $('wazzup-overlay');
             $('wazzup-close').addEventListener('click', function () {
                 overlay.classList.remove('wazzup-overlay--visible');
                 $('wazzup-frame').src = 'about:blank';
             });
         }
-        $('wazzup-frame').src = url;
+        $('wazzup-frame').src = chatUrl.href;
         overlay.classList.add('wazzup-overlay--visible');
     }
 
@@ -470,21 +442,27 @@ window.Opora = window.Opora || {};
 
     /**
      * Показывает результат проверки номера под кнопкой.
-     * @param {'ok'|'spam'|'error'} state — состояние
-     * @param {string} html — содержимое (уже безопасное)
+     * @param {'loading'|'ok'|'spam'|'error'} state — состояние
+     * @param {string} message — текст результата
+     * @param {string} [extra] — оператор и регион
      */
-    function renderPhoneCheckResult(state, html) {
+    function renderPhoneCheckResult(state, message, extra) {
         const box = $('phonecheck-result');
         if (!box) return;
         box.className = 'phonecheck-result phonecheck-result--' + state;
-        box.innerHTML = html;
-    }
-
-    /** Экранирует текст для вставки в innerHTML. */
-    function escapeHtml(s) {
-        const div = document.createElement('div');
-        div.textContent = String(s == null ? '' : s);
-        return div.innerHTML;
+        box.textContent = '';
+        if (state === 'spam' || state === 'ok') {
+            const title = document.createElement('strong');
+            title.textContent = state === 'spam' ? 'Спам-номер' : 'Чисто';
+            box.append(title, ' — ');
+        }
+        box.append(document.createTextNode(message));
+        if (extra) {
+            const details = document.createElement('span');
+            details.className = 'phonecheck-extra';
+            details.textContent = extra;
+            box.appendChild(details);
+        }
     }
 
     /** Запускает проверку номера клиента через SpravPortal. */
@@ -506,20 +484,16 @@ window.Opora = window.Opora || {};
         btn.disabled = false;
 
         if (!r) {
-            renderPhoneCheckResult('error', escapeHtml(Opora.PhoneCheck.check.lastError || 'Не удалось проверить номер'));
+            renderPhoneCheckResult('error', Opora.PhoneCheck.check.lastError || 'Не удалось проверить номер');
             return;
         }
 
-        const extra = [r.operator, r.region].filter(Boolean).map(escapeHtml).join(' · ');
+        const extra = [r.operator, r.region].filter(Boolean).join(' · ');
         if (r.isSpam) {
-            const cats = r.categories.length ? r.categories.map(escapeHtml).join(', ') : 'без категории';
-            renderPhoneCheckResult('spam',
-                '<strong>Спам-номер</strong> — ' + cats +
-                (extra ? '<span class="phonecheck-extra">' + extra + '</span>' : ''));
+            const cats = r.categories.length ? r.categories.join(', ') : 'без категории';
+            renderPhoneCheckResult('spam', cats, extra);
         } else {
-            renderPhoneCheckResult('ok',
-                '<strong>Чисто</strong> — жалоб на номер нет' +
-                (extra ? '<span class="phonecheck-extra">' + extra + '</span>' : ''));
+            renderPhoneCheckResult('ok', 'жалоб на номер нет', extra);
         }
     }
 
